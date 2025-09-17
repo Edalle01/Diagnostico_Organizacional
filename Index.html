@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Leiva Autos · Diagnóstico Organizacional</title>
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- jsPDF -->
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+
+  <style>
+    :root{
+      /* Paleta clara/pastel */
+      --red: #ff6b6b;         --red-100:#ffe3e3;
+      --yellow:#ffd166;       --yellow-100:#fff3cd;
+      --orange:#ff9f66;       --orange-100:#ffe5d6;
+      --green:#06d6a0;        --green-100:#d1fae5;
+      --blue:#118ab2;         --blue-100:#dbeafe;
+
+      --ink:#334155;
+      --muted:#64748b;
+      --border:#e2e8f0;
+      --card:#ffffff;
+      --bg:#f7fafc;
+    }
+    body{ background:var(--bg); color:var(--ink); font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial; }
+    .navbar{border-bottom:1px solid var(--border); background:#fff !important;}
+    .nav-link.active{background:#eef2ff;border-radius:8px;color:#4338ca!important}
+    .app-card{background:var(--card); border:1px solid var(--border); border-radius:16px; box-shadow:0 8px 24px rgba(2,6,23,.06)}
+    .muted{color:var(--muted)}
+    .progress-thin{height:6px}
+    .badge-soft{border:1px solid var(--border); background:#f8fafc; color:var(--ink)}
+
+    /* Dots escala */
+    .dot{width:.8rem;height:.8rem;border-radius:50%;display:inline-block;margin-right:.45rem;vertical-align:middle}
+    .dot.red{background:var(--red)} .dot.yellow{background:var(--yellow)} .dot.orange{background:var(--orange)}
+    .dot.green{background:var(--green)} .dot.blue{background:var(--blue)}
+
+    /* Botón de rating */
+    .rating-btn{width:42px;height:42px;border-radius:12px;border:1px solid var(--border);background:#fff;color:#0f172a;
+      font-weight:700;display:flex;align-items:center;justify-content:center;gap:.35rem;cursor:pointer;transition:.18s transform,.18s background}
+    .rating-btn:hover{transform:translateY(-1px);background:#f1f5f9}
+    .rating-active{background:#111827;color:#fff;border-color:#111827}
+
+    /* Tarjetas de pregunta */
+    .question-card{border:1px dashed var(--border); border-radius:12px; padding:1rem;background:#fff}
+    .question-card.answered{border-style:solid; background:#f0fdf4; border-color:#86efac}
+
+    /* Fila de componente en detalle */
+    .comp-row{display:flex;justify-content:space-between;align-items:center;padding:.6rem .8rem;border-bottom:1px dashed var(--border)}
+    .comp-row:last-child{border-bottom:0}
+    .score-badge{min-width:3.1rem;text-align:center;border-radius:10px;padding:.25rem .5rem;border:1px solid var(--border)}
+    .score-1{background:var(--red-100); color:#8b0000}
+    .score-2{background:var(--yellow-100); color:#7a5d00}
+    .score-3{background:var(--orange-100); color:#8a3d00}
+    .score-4{background:var(--green-100); color:#065f46}
+    .score-5{background:var(--blue-100); color:#0c4a6e}
+
+    .sticky-toolbar{position:sticky;top:64px;z-index:40;background:#fff;border:1px solid var(--border);border-radius:12px;padding:.75rem 1rem}
+
+    /* Subpestañas scrollables en móvil */
+    .scrollable-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:.5rem}
+    .scrollable-tabs .nav-link{white-space:nowrap}
+
+    @media print{ .no-print{display:none!important} .app-card{box-shadow:none;border:1px solid #ddd} body{background:#fff} }
+  </style>
+</head>
+<body>
+  <!-- NAV -->
+  <nav class="navbar navbar-expand-lg">
+    <div class="container">
+      <a class="navbar-brand fw-semibold" href="#" onclick="showView('inicio', event)"><i class="bi bi-speedometer2 me-1"></i> Leiva Autos · Diagnóstico</a>
+      <button class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#nav"><span class="navbar-toggler-icon"></span></button>
+      <div class="collapse navbar-collapse" id="nav">
+        <ul class="navbar-nav ms-auto gap-1">
+          <li class="nav-item"><a class="nav-link active" href="#" onclick="showView('inicio', event)"><i class="bi bi-house-door me-1"></i>Inicio</a></li>
+          <li class="nav-item"><a class="nav-link" href="#" onclick="showView('cuestionario', event)"><i class="bi bi-ui-checks-grid me-1"></i>Cuestionario</a></li>
+          <li class="nav-item"><a class="nav-link" href="#" onclick="showView('resultados', event)"><i class="bi bi-graph-up-arrow me-1"></i>Resultados</a></li>
+          <li class="nav-item"><a class="nav-link" href="#" onclick="showView('registros', event)"><i class="bi bi-journal-text me-1"></i>Registros</a></li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container my-4">
+    <!-- INICIO -->
+    <section id="view-inicio" class="app-card p-4">
+      <div class="row g-4">
+        <div class="col-lg-7">
+          <h1 class="h4 mb-2">Bienvenido al Diagnóstico Organizacional</h1>
+          <p class="muted">Escala de 1 a 5 con colores: 1 <span class="dot red"></span>rojo • 2 <span class="dot yellow"></span>amarillo • 3 <span class="dot orange"></span>naranja • 4 <span class="dot green"></span>verde • 5 <span class="dot blue"></span>azul.</p>
+          <div class="row g-3 mt-1">
+            <div class="col-md-4">
+              <div class="p-3 app-card">
+                <div class="d-flex align-items-center gap-2">
+                  <i class="bi bi-rocket-takeoff fs-5 text-primary"></i>
+                  <div>
+                    <div class="small muted">Completitud</div>
+                    <div class="h4 mb-0" id="stat-completion">0%</div>
+                  </div>
+                </div>
+                <div class="progress progress-thin mt-2">
+                  <div class="progress-bar" id="stat-completion-bar" style="width:0%"></div>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="p-3 app-card">
+                <div class="d-flex align-items-center gap-2">
+                  <i class="bi bi-check2-circle fs-5 text-success"></i>
+                  <div>
+                    <div class="small muted">Respondidas</div>
+                    <div class="h4 mb-0"><span id="stat-answered">0</span>/<span id="stat-total">0</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="p-3 app-card">
+                <div class="d-flex align-items-center gap-2">
+                  <i class="bi bi-stars fs-5 text-warning"></i>
+                  <div>
+                    <div class="small muted">Promedio General</div>
+                    <div class="h4 mb-0" id="stat-avg">0.0</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="d-flex gap-2 mt-3 no-print">
+            <button class="btn btn-primary" onclick="showView('cuestionario', event)"><i class="bi bi-pencil-square me-1"></i>Comenzar</button>
+            <button class="btn btn-outline-secondary" onclick="showView('resultados', event)"><i class="bi bi-graph-up-arrow me-1"></i>Ver Resultados</button>
+          </div>
+        </div>
+
+        <div class="col-lg-5">
+          <div class="p-3 app-card">
+            <h2 class="h6 mb-2"><i class="bi bi-palette2 me-1"></i> Leyenda de Puntuación</h2>
+            <div class="d-grid gap-2">
+              <div><span class="dot red"></span><strong>1</strong> Crítico</div>
+              <div><span class="dot yellow"></span><strong>2</strong> Bajo</div>
+              <div><span class="dot orange"></span><strong>3</strong> Medio</div>
+              <div><span class="dot green"></span><strong>4</strong> Alto</div>
+              <div><span class="dot blue"></span><strong>5</strong> Excelente</div>
+              <small class="muted">Gráficos y promedios utilizan esta escala.</small>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CUESTIONARIO -->
+    <section id="view-cuestionario" class="d-none">
+      <!-- Información del Encuestado -->
+      <div id="survey-info-card" class="app-card p-3 mb-3">
+        <h3 class="h6 mb-3"><i class="bi bi-person-vcard me-1"></i> Información del Encuestado</h3>
+        <div class="row g-3">
+          <div class="col-md-3">
+            <label class="form-label">📅 Fecha <span class="text-danger">*</span></label>
+            <input type="date" id="survey-date" class="form-control" onchange="saveSurveyInfo()" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">👤 Nombre <span class="text-danger">*</span></label>
+            <input type="text" id="respondent-name" class="form-control" placeholder="Nombre completo" onchange="saveSurveyInfo()" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">💼 Cargo <span class="text-danger">*</span></label>
+            <select id="respondent-position" class="form-select" onchange="saveSurveyInfo()" required>
+              <option value="">Seleccione cargo</option>
+              <option>Gerente General</option><option>Gerente de Ventas</option><option>Gerente Financiero</option>
+              <option>Gerente de Operaciones</option><option>Gerente de Marketing</option><option>Jefe de Ventas</option>
+              <option>Jefe de Taller</option><option>Jefe de Contabilidad</option><option>Coordinador de Crédito</option>
+              <option>Asesor Comercial</option><option>Supervisor</option><option>Analista</option><option>Asistente</option><option>Otro</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">🏢 Dependencia <span class="text-danger">*</span></label>
+            <select id="respondent-department" class="form-select" onchange="saveSurveyInfo()" required>
+              <option value="">Seleccione dependencia</option>
+              <option>Dirección General</option><option>Gerencia</option><option>Ventas</option><option>Finanzas</option>
+              <option>Operaciones</option><option>Marketing</option><option>Taller y Servicios</option><option>Contabilidad</option>
+              <option>Recursos Humanos</option><option>Crédito y Cobranza</option><option>Atención al Cliente</option><option>Sistemas</option><option>Administración</option><option>Otra</option>
+            </select>
+          </div>
+        </div>
+        <div class="mt-3">
+          <div id="survey-info-status" class="alert alert-warning py-2 px-3">⚠️ Complete la información antes de continuar.</div>
+        </div>
+      </div>
+
+      <!-- Toolbar -->
+      <div class="sticky-toolbar no-print">
+        <div class="row g-2 align-items-center">
+          <div class="col-md-6">
+            <input id="search-input" class="form-control" placeholder="Buscar dentro del componente activo..." oninput="renderQuestionnaire()">
+          </div>
+          <div class="col-md-6 text-end">
+            <span class="badge badge-soft me-2" id="survey-completeness">Completitud: 0%</span>
+            <button class="btn btn-outline-danger btn-sm" onclick="clearAllAnswers()"><i class="bi bi-trash3 me-1"></i>Limpiar</button>
+            <button class="btn btn-success btn-sm" onclick="validateAndProceed()"><i class="bi bi-check2-square me-1"></i>Validar</button>
+            <button class="btn btn-primary btn-sm" onclick="showView('resultados', event)"><i class="bi bi-graph-up-arrow me-1"></i>Resultados</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pestañas de Categorías -->
+      <ul class="nav nav-tabs mb-3" id="catTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active" id="tab-ext" data-bs-toggle="tab" data-bs-target="#pane-ext" type="button" role="tab" aria-controls="pane-ext" aria-selected="true">
+            <i class="bi bi-globe2 me-1"></i> Auditoría Externa
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-int" data-bs-toggle="tab" data-bs-target="#pane-int" type="button" role="tab" aria-controls="pane-int" aria-selected="false">
+            <i class="bi bi-building-gear me-1"></i> Auditoría Interna
+          </button>
+        </li>
+      </ul>
+
+      <div class="tab-content" id="catTabsContent">
+        <!-- Pane Externa -->
+        <div class="tab-pane fade show active" id="pane-ext" role="tabpanel" aria-labelledby="tab-ext">
+          <ul class="nav nav-pills scrollable-tabs mb-3" id="subTabs-ext"></ul>
+          <div id="questions-ext"></div>
+        </div>
+        <!-- Pane Interna -->
+        <div class="tab-pane fade" id="pane-int" role="tabpanel" aria-labelledby="tab-int">
+          <ul class="nav nav-pills scrollable-tabs mb-3" id="subTabs-int"></ul>
+          <div id="questions-int"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RESULTADOS -->
+    <section id="view-resultados" class="d-none">
+      <!-- TABS: Panel / Reporte Ejecutivo -->
+      <ul class="nav nav-tabs mb-3" id="resultsTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active" id="tab-panel" data-bs-toggle="tab" data-bs-target="#pane-panel" type="button" role="tab" aria-controls="pane-panel" aria-selected="true">
+            <i class="bi bi-speedometer me-1"></i> Panel
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-exec" data-bs-toggle="tab" data-bs-target="#pane-exec" type="button" role="tab" aria-controls="pane-exec" aria-selected="false">
+            <i class="bi bi-file-earmark-text me-1"></i> Reporte Ejecutivo
+          </button>
+        </li>
+      </ul>
+
+      <div class="tab-content">
+        <!-- Panel -->
+        <div class="tab-pane fade show active" id="pane-panel" role="tabpanel" aria-labelledby="tab-panel">
+          <div class="row g-3">
+            <div class="col-12">
+              <div class="app-card p-3 d-flex justify-content-between align-items-center">
+                <h2 class="h6 mb-0"><i class="bi bi-bar-chart-steps me-1"></i> Resultados del Diagnóstico</h2>
+                <div class="btn-group no-print">
+                  <button class="btn btn-outline-dark btn-sm" onclick="openSurveyManager()"><i class="bi bi-archive me-1"></i>Encuestas</button>
+                  <button class="btn btn-outline-secondary btn-sm" onclick="exportExecutivePDF()"><i class="bi bi-filetype-pdf me-1"></i>Reporte Ejecutivo</button>
+                  <button class="btn btn-outline-success btn-sm" onclick="exportJSON()"><i class="bi bi-filetype-json me-1"></i>JSON</button>
+                  <button class="btn btn-outline-primary btn-sm" onclick="exportCSV()"><i class="bi bi-filetype-csv me-1"></i>CSV</button>
+                  <button class="btn btn-outline-secondary btn-sm" onclick="window.print()"><i class="bi bi-printer me-1"></i>PDF</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- KPIs -->
+            <div class="col-md-3"><div class="app-card p-3 text-center"><div class="small muted">Promedio</div><div class="display-6" id="result-average">0.0</div></div></div>
+            <div class="col-md-3"><div class="app-card p-3 text-center"><div class="small muted">Respondidas</div><div class="display-6" id="result-answered">0</div></div></div>
+            <div class="col-md-3"><div class="app-card p-3 text-center"><div class="small muted">Completitud</div><div class="display-6" id="result-completion">0%</div></div></div>
+            <div class="col-md-3"><div class="app-card p-3 text-center"><div class="small muted">Registros</div><div class="display-6" id="result-registros">0</div></div></div>
+
+            <!-- Charts (compactos) -->
+            <div class="col-lg-6"><div class="app-card p-3"><h3 class="h6 mb-2">📊 Radar por Componentes</h3><canvas id="radarChart" height="220"></canvas></div></div>
+            <div class="col-lg-6"><div class="app-card p-3"><h3 class="h6 mb-2">📈 Distribución de Calificaciones</h3><canvas id="histogramChart" height="220"></canvas></div></div>
+            <div class="col-12"><div class="app-card p-3"><h3 class="h6 mb-2">📊 Histograma Horizontal por Componentes</h3><canvas id="horizontalHistogramChart" height="150"></canvas></div></div>
+
+            <!-- Interpretación -->
+            <div class="col-12"><div class="app-card p-3" id="interpretation"></div></div>
+
+            <!-- Detallado por componente -->
+            <div class="col-12">
+              <div class="app-card p-3">
+                <h3 class="h6 mb-3"><i class="bi bi-list-stars me-1"></i> Resultados Detallados por Componente</h3>
+                <div id="component-results"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Reporte Ejecutivo -->
+        <div class="tab-pane fade" id="pane-exec" role="tabpanel" aria-labelledby="tab-exec">
+          <div class="row g-3">
+            <div class="col-12"><div class="app-card p-3" id="exec-summary"></div></div>
+
+            <!-- Cifras Clave -->
+            <div class="col-12">
+              <div class="app-card p-3">
+                <h3 class="h6 mb-3"><i class="bi bi-123 me-1"></i> Cifras Clave</h3>
+                <div class="row g-3" id="exec-kpis"></div>
+              </div>
+            </div>
+
+            <!-- Indicadores -->
+            <div class="col-12">
+              <div class="app-card p-3">
+                <h3 class="h6 mb-3"><i class="bi bi-speedometer2 me-1"></i> Indicadores</h3>
+                <div id="exec-indicators"></div>
+              </div>
+            </div>
+
+            <!-- Semáforo por Componente -->
+            <div class="col-12">
+              <div class="app-card p-3">
+                <h3 class="h6 mb-3"><i class="bi bi-traffic-light me-1"></i> Semáforo por Componente</h3>
+                <div id="exec-traffic"></div>
+              </div>
+            </div>
+
+            <!-- Fortalezas y Oportunidades -->
+            <div class="col-md-6">
+              <div class="app-card p-3">
+                <h3 class="h6 mb-2"><i class="bi bi-emoji-smile me-1"></i> Top 3 Fortalezas</h3>
+                <ol id="exec-strengths" class="mb-0"></ol>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="app-card p-3">
+                <h3 class="h6 mb-2"><i class="bi bi-emoji-frown me-1"></i> Top 3 Oportunidades</h3>
+                <ol id="exec-opps" class="mb-0"></ol>
+              </div>
+            </div>
+
+            <!-- Recomendaciones -->
+            <div class="col-12">
+              <div class="app-card p-3">
+                <h3 class="h6 mb-2"><i class="bi bi-lightbulb me-1"></i> Recomendaciones Prioritarias</h3>
+                <ul id="exec-recos" class="mb-0"></ul>
+              </div>
+            </div>
+
+            <!-- Análisis Detallado -->
+            <div class="col-12">
+              <div class="app-card p-3">
+                <h3 class="h6 mb-2"><i class="bi bi-search-heart me-1"></i> Análisis Amplio y Detallado</h3>
+                <div id="exec-analysis"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- REGISTROS -->
+    <section id="view-registros" class="d-none">
+      <div class="app-card p-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h2 class="h6 mb-0"><i class="bi bi-journal-plus me-1"></i> Registros Adicionales</h2>
+          <button class="btn btn-primary btn-sm" onclick="toggleRecordForm()"><i class="bi bi-plus-circle me-1"></i>Nuevo</button>
+        </div>
+        <div id="record-form" class="app-card p-3 d-none">
+          <div class="row g-2">
+            <div class="col-md-5"><input id="rec-title" class="form-control form-control-sm" placeholder="Título"></div>
+            <div class="col-md-3">
+              <select id="rec-cat" class="form-select form-select-sm">
+                <option>Auditoría Externa</option><option>Auditoría Interna</option><option>Otro</option>
+              </select>
+            </div>
+            <div class="col-md-2">
+              <select id="rec-rate" class="form-select form-select-sm">
+                <option value="1">1 - Crítico</option>
+                <option value="2">2 - Bajo</option>
+                <option value="3" selected>3 - Medio</option>
+                <option value="4">4 - Alto</option>
+                <option value="5">5 - Excelente</option>
+              </select>
+            </div>
+            <div class="col-12"><textarea id="rec-notes" rows="2" class="form-control form-control-sm" placeholder="Comentarios"></textarea></div>
+            <div class="col-12 d-flex gap-2">
+              <button class="btn btn-success btn-sm" onclick="addRecord()"><i class="bi bi-save2 me-1"></i>Guardar</button>
+              <button class="btn btn-secondary btn-sm" onclick="toggleRecordForm()"><i class="bi bi-x-circle me-1"></i>Cancelar</button>
+            </div>
+          </div>
+        </div>
+        <div class="table-responsive mt-3">
+          <table class="table table-hover align-middle">
+            <thead class="table-light"><tr><th>Título</th><th>Categoría</th><th>Calificación</th><th>Comentarios</th><th width="100">Acciones</th></tr></thead>
+            <tbody id="rec-body"><tr><td colspan="5" class="text-center text-muted">Sin registros</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODAL: Gestor de Encuestas -->
+    <div class="modal fade" id="surveyManager" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title"><i class="bi bi-archive me-2"></i>Gestión de Encuestas</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div class="d-flex gap-2 mb-3">
+              <input id="survey-save-name" class="form-control" placeholder="Nombre de esta encuesta (ej. Sede Norte - Sep 2025)">
+              <button class="btn btn-primary" onclick="saveCurrentSurvey()"><i class="bi bi-save2 me-1"></i>Guardar</button>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover align-middle">
+                <thead class="table-light"><tr><th>Nombre</th><th>Fecha</th><th>Promedio</th><th class="text-end">Acciones</th></tr></thead>
+                <tbody id="survey-list-body"><tr><td colspan="4" class="text-center text-muted">Sin encuestas guardadas</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  
+    <div id="cdn-warning" class="alert alert-danger d-none mt-3" role="alert">
+      <i class="bi bi-wifi-off me-1"></i>
+      Recursos externos no cargaron (posible <strong>sin Internet</strong> o bloqueo de CDNs).
+      Conéctate a Internet y recarga, o sirve este archivo con un servidor local (por ejemplo: <code>python -m http.server</code>).
+    </div>
+    
+</main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  (function(){
+    function depMissing(){
+      var warn=document.getElementById("cdn-warning"); if(warn){ warn.classList.remove("d-none"); }
+    }
+    // Check for essential libs
+    if(typeof Chart==="undefined" || !window.jspdf){ depMissing(); }
+  })();
+</script>
+  <script>
+    // ===== DATA (tu dataset) =====
+    const DATA = {
+      "Auditoría Externa":{
+        "Entorno Económico y Mercado":{
+          processes:[
+            "Análisis de tendencias del PIB y poder adquisitivo",
+            "Monitoreo de tasas de interés y acceso al crédito",
+            "Evolución del mercado de taxis y vehículos particulares",
+            "Análisis de precios de combustibles y su impacto",
+            "Estudio de políticas de renovación de flotas (ej. taxis)"
+          ],
+          questions:[
+            "¿Se tienen en cuenta las condiciones económicas del mercado para la toma de decisiones del negocio?",
+            "¿El acceso al crédito para los clientes es fácil?",
+            "¿Se tienen en cuenta los incentivos gubernamentales (subsidios, exenciones) para la compra de taxis nuevos?",
+            "¿Se tiene en cuenta la fluctuación en el precio de los combustibles para comprender las preferencias de los compradores?",
+            "¿Se hace monitoreo del marco jurídico que aplica para el transporte público y comercio de vehiculos?"
+          ]
+        },
+        "Competitividad y Posicionamiento":{
+          processes:[
+            "Se hace benchmarking de precios vs. competencia directa",
+            "Se hace análisis de cuota de mercado",
+            "Se realiza evaluación de valor percibido (calidad/servicio vs. precio)",
+            "Se realiza monitoreo de estrategias de marketing y ventas de competidores",
+            "Se realiza análisis de la satisfacción y lealtad del cliente versus competidores"
+          ],
+          questions:[
+            "¿Nuestros precios son competitivos frente a otras empresas de la región?",
+            "¿Estamos ganando o perdiendo participación de mercado?",
+            "¿Los clientes nos eligen por precio, calidad del vehículo, servicio postventa u otro factor?",
+            "¿Cómo calificaría la efectividad de nuestras promociones frente a las de la competencia?",
+            "¿Se hace análisis de la satisfacción y lealtad del cliente vs competidores?"
+          ]
+        },
+        "Cadena Productiva y Relación con Proveedores":{
+          processes:[
+            "Disponibilidad y tiempos de entrega de vehículos nuevos",
+            "Calidad y variedad del inventario de usados",
+            "Negociación de condiciones comerciales y financieras",
+            "Logística de abastecimiento",
+            "Cooperación para programas de financiación o garantías"
+          ],
+          questions:[
+            "¿Tenemos acceso oportuno y suficiente al stock de vehículos nuevos que demandan nuestros clientes?",
+            "¿El proceso de adquisición de vehículos usados es eficiente y nos asegura buena calidad y precio?",
+            "¿Las condiciones que nos ofrecen los proveedores son competitivas y de alto valor?",
+            "¿Existe una relación estratégica de colaboración con nuestros proveedores clave?",
+            "¿Existe cooperación con otros aliados para finaciamineto y garantías?"
+          ]
+        },
+        "Marco Político, Legal y Regulatorio":{
+          processes:[
+            "Monitoreo de cambios en normativa de transporte",
+            "Cumplimiento de normas comerciales, tributarias y laborales",
+            "Análisis de impacto de políticas ambientales",
+            "Seguimiento a acuerdos comerciales relevantes",
+            "Evaluación de la seguridad jurídica para las inversiones"
+          ],
+          questions:[
+            "¿Los cambios recientes en la normativa han impactado nuestro negocio?",
+            "¿El cumplimiento de las normas legales representa una carga costosa o compleja?",
+            "¿Las políticas ambientales son una amenaza u oportunidad para ciertos vehículos?",
+            "¿El entorno legal y político es estable y predecible para planificar?",
+            "¿Se realizan evaluaciones de seguridad jurídica para las inversiones?"
+          ]
+        },
+        "Tecnología e Innovación del Sector":{
+          processes:[
+            "Adopción de tecnologías digitales (marketing online, CRM, plataformas de venta)",
+            "Tendencias en vehículos (eléctricos, conectividad)",
+            "Herramientas de diagnóstico y reparación vehicular",
+            "Ciberseguridad de sistemas y datos",
+            "Innovación en modelos de negocio"
+          ],
+          questions:[
+            "¿Nuestra presencia y estrategia de ventas online es competitiva y efectiva?",
+            "¿Estamos preparados para demanda de vehículos eléctricos o híbridos?",
+            "¿La tecnología que tienen nuestro proveedores (talleres) y su gestión es moderna y eficiente?",
+            "¿La empresa innova en sus procesos basándose en tendencias tecnológicas?",
+            "¿Se realiza monitoreo de tendencias tecnológicas del sector?"
+          ]
+        }
+      },
+      "Auditoría Interna":{
+        "Direccionamiento Estratégico":{
+          processes:[
+            "Misión y Visión","Valores y Políticas corporativas","Comunicación de la dirección estratégica",
+            "Alineación de objetivos con el mercado","Seguimiento del plan estratégico","Adaptación y cambio estratégico",
+            "Evaluación del liderazgo y la cultura","Gestión por resultados"
+          ],
+          questions:[
+            "¿Se tiene la declaración de la visión y la misión empresarial?",
+            "¿Se tienen formulados los valores y políticas empresariales?",
+            "¿Se usa planes estratégicos y análisis estratégicos?",
+            "¿El plan estratégico se revisa y actualiza periódicamente?",
+            "¿Se actúa con agilidad de respuesta a condiciones cambiantes en el entorno?",
+            "¿Se realiza direccionamiento empresarial?",
+            "¿La cultura fomenta la innovación y la orientación al logro?",
+            "¿Se aplican evaluaciones de liderazgo y cultura organizacional?",
+            "¿Se realiza evaluciones periódicas de la gestión?",
+            "¿La empresa cuenta con sistema de gestión por resultados?"
+          ]
+        },
+        "Gestión Financiera":{
+          processes:[
+            "Estados financieros y presupuestos","Análisis de desviaciones","Rentabilidad (ventas e inversión)","Liquidez y flujo de caja",
+            "Costos y gastos operativos","Inventarios y rotación","Punto de equilibrio y apalancamiento","Rentabilidad por cliente y vehículo",
+            "Líneas de crédito y scoring","Políticas crediticias y cobranza","KPIs y ratios financieros","Benchmarking sectorial","Tesorería y pagos"
+          ],
+          questions:[
+            "¿Se tienen informes financieros (Balance General, P&G) periódicos que faciliten la toma de decisiones?",
+            "¿Se realiza Analisis financiero con sus respectivos indicadores de liquidez, endeudamiento, rentabilidad y eficiencia operativa?",
+            "¿Se tiene como herramienta de control financiero presupuesto detallado del negocio?",
+            "¿Existe comité mensual de revisión de desviaciones del presupuesto?",
+            "¿La rentabilidad que se obtiene permite reinversión?",
+            "¿El flujo de caja es suficiente para operar sin sobresaltos?",
+            "¿Los costos operativos están bajo control y supervisión?",
+            "¿La rotación del inventario es la óptima?",
+            "¿Se calcula el punto de equilibrio?",
+            "¿Se registra la rentabilidad por cliente y por vehículo?",
+            "¿Hay líneas de crédito flexibles para apalancamiento?",
+            "¿Se cuenta con tasa de morosidad y su comparación con la industria?",
+            "¿Se tiene acceso al capital cuando se requiere?",
+            "¿Hay provisiones adecuadas para pérdidas crediticias y operativas?",
+            "¿Se monitorea CAC y morosidad?",
+            "¿Se calculan días de cobro y rotación?",
+            "¿Se siguen ROE y ROA frente a metas del sector?",
+            "¿Precios de servicios alineados al valor?",
+            "¿Procesos formales de tesorería y pagos?"
+          ]
+        },
+        "Gestión de Clientes y Mercadeo":{
+          processes:[
+            "Captación y cualificación","Efectividad del proceso de ventas","CRM y fidelización",
+            "Marketing y publicidad","Reputación online y offline","Plan y presupuesto de ventas","Planes de mercadeo"
+          ],
+          questions:[
+            "¿El proceso de ventas logra altas tasas de conversión?",
+            "¿Existe un sistema efectivo para la relación postventa?",
+            "¿Las estrategias de marketing generan prospectos calificados?",
+            "¿La reputación es positiva y se gestiona activamente?",
+            "¿Se controla y mantiene imagen pública positiva?",
+            "¿Se cuenta con plan y presupuesto de ventas?",
+            
+            "¿Se implementan planes de mercadeo?"
+          ]
+        },
+        "Procesos Internos Operativos":{
+          processes:[
+            "Compra y recepción de vehículos","Reacondicionamiento de usados","Gestión de inventario y almacenamiento",
+            "Entrega y documentación","Calidad del servicio postventa","Gestión de proveedores clave","Soporte post-venta unificado"
+          ],
+          questions:[
+            "¿El proceso compra-venta es rápido, sin errores y sin traumatismos?",
+            "¿Los vehículos usados son evaluados y reacondicionados con altos estándares de calidad?",
+            "¿La gestión del inventario físico y documental es precisa y eficiente?",
+            "¿El proceso de entrega al cliente es una experiencia satisfactoria y sin contratiempos",
+            "¿Se tiene indicadores de medición  postventa (Eje: encuestas, llamadas telefónicas)?",
+            "¿Cuenta con procesoso de gestión de proveedores claves?",
+            "¿Se conoce los trámites legales a realiazar en la compra y venta de vehículos?",
+            "¿Resolución unificada de trámites y problemas con el cliente de manera oportuna y agil?"
+          ]
+        },
+        "Formación, Crecimiento y Talento Humano":{
+          processes:[
+            "Capacitación y desarrollo","Evaluación del desempeño y compensación","Clima organizacional",
+            "Sucesión y liderazgo","Herramientas y sistemas de información","Manuales de funciones","Bienestar laboral"
+          ],
+          questions:[
+            "¿El personal cuenta con habilidades necesarias?",
+            "¿Los incentivos retienen talento clave?",
+            "¿El ambiente de trabajo favorece productividad?",
+            "¿La empresa invierte en capacitación futura?",
+            "¿Sistemas de información para gestión digital?",
+            "¿Manuales de funciones y perfiles?",
+            "¿Programas de bienestar laboral?"
+          ]
+        }
+      }
+    };
+
+    // ===== STATE =====
+    let QUESTIONS = [];       // Preguntas aplanadas
+    let answers = {};         // {id:{rating, note}}
+    let records = [];         // registros adicionales
+    let surveyInfo = {};      // info del encuestado
+    let radarChart=null, histChart=null, hstackChart=null;
+
+    // ===== Helpers =====
+    const $ = (id)=>document.getElementById(id);
+    const colorFor = (n)=>({1:'var(--red)',2:'var(--yellow)',3:'var(--orange)',4:'var(--green)',5:'var(--blue)'}[n]||'var(--blue)');
+    const textFor = (avg)=> avg<1.5?'Crítico':avg<2.5?'Bajo':avg<3.5?'Medio':avg<4.5?'Alto':'Excelente';
+    const scoreClass = (avg)=> avg<1.5?'score-1':avg<2.5?'score-2':avg<3.5?'score-3':avg<4.5?'score-4':'score-5';
+
+    // wrap text for PDF
+    function wrapText(text, maxCharsPerLine){
+      const words = String(text).split(' ');
+      const lines = [];
+      let line = '';
+      words.forEach(w=>{
+        const test = (line ? line + ' ' : '') + w;
+        if(test.length <= maxCharsPerLine){ line = test; }
+        else { if(line) lines.push(line); line = w; }
+      });
+      if(line) lines.push(line);
+      return lines;
+    }
+
+    // Compact label for small screens
+    function compactLabel(str){
+      const w = window.innerWidth || 1024;
+      const max = w < 576 ? 12 : (w < 992 ? 16 : 30);
+      const s = String(str||'');
+      return s.length > max ? s.slice(0, max-1) + '…' : s;
+    }
+
+    // ===== Build Questions =====
+    function buildQuestions(){
+      let id=1;
+      for(const cat of Object.keys(DATA)){
+        for(const comp of Object.keys(DATA[cat])){
+          const block = DATA[cat][comp];
+          for(const q of block.questions){
+            QUESTIONS.push({id, category:cat, component:comp, question:q, processes:block.processes});
+            id++;
+          }
+        }
+      }
+    }
+
+    // ===== Survey Info =====
+    function loadSurveyInfo(){
+      const saved = localStorage.getItem('leiva-survey');
+      if(saved){
+        surveyInfo = JSON.parse(saved);
+      }else{
+        surveyInfo = {};
+      }
+      const today = new Date().toISOString().split('T')[0];
+      if($('survey-date')) $('survey-date').value = surveyInfo.date || today;
+      if($('respondent-name')) $('respondent-name').value = surveyInfo.name || '';
+      if($('respondent-position')) $('respondent-position').value = surveyInfo.position || '';
+      if($('respondent-department')) $('respondent-department').value = surveyInfo.department || '';
+      updateSurveyStatus();
+    }
+    function saveSurveyInfo(){
+      surveyInfo = {
+        date:$('survey-date').value,
+        name:$('respondent-name').value.trim(),
+        position:$('respondent-position').value,
+        department:$('respondent-department').value
+      };
+      localStorage.setItem('leiva-survey', JSON.stringify(surveyInfo));
+      updateSurveyStatus();
+    }
+    function updateSurveyStatus(){
+      const ok = surveyInfo.date && surveyInfo.name && surveyInfo.position && surveyInfo.department;
+      const el = $('survey-info-status');
+      el.className = 'alert ' + (ok?'alert-success':'alert-warning') + ' py-2 px-3';
+      el.textContent = ok ? '✅ Información completa' : '⚠️ Complete la información antes de continuar.';
+    }
+
+    // ===== Storage =====
+    function loadStorage(){
+      try{
+        answers = JSON.parse(localStorage.getItem('leiva-answers')||'{}');
+        records = JSON.parse(localStorage.getItem('leiva-records')||'[]');
+      }catch{}
+    }
+    function saveStorage(){
+      localStorage.setItem('leiva-answers', JSON.stringify(answers));
+      localStorage.setItem('leiva-records', JSON.stringify(records));
+    }
+
+    // ===== Navegación =====
+    function showView(name, ev){
+      document.querySelectorAll('section[id^="view-"]').forEach(s=>s.classList.add('d-none'));
+      $('view-'+name).classList.remove('d-none');
+      document.querySelectorAll('.navbar .nav-link').forEach(a=>a.classList.remove('active'));
+      if(ev && ev.target && ev.target.classList.contains('nav-link')) ev.target.classList.add('active');
+      if(name==='inicio') refreshStats();
+      if(name==='cuestionario'){ loadSurveyInfo(); buildComponentTabs(); renderQuestionnaire(); refreshStats(); }
+      if(name==='resultados'){ updateResults(); buildExecutiveReport(); }
+      if(name==='registros') renderRecords();
+      window.scrollTo({top:0, behavior:'smooth'});
+    }
+
+    // ===== Tabs/Subtabs =====
+    let selectedComponent = { 'Auditoría Externa': null, 'Auditoría Interna': null };
+
+    function buildComponentTabs(){
+      // Externa
+      const extUl = $('subTabs-ext'); const extComps = Object.keys(DATA['Auditoría Externa']);
+      extUl.innerHTML = extComps.map((c,i)=>`<li class="nav-item"><button class="nav-link ${i===0?'active':''}" onclick="selectComponent('Auditoría Externa','${c.replace(/"/g,'&quot;')}', this)">${c}</button></li>`).join('');
+      selectedComponent['Auditoría Externa'] = extComps[0] || null;
+
+      // Interna
+      const intUl = $('subTabs-int'); const intComps = Object.keys(DATA['Auditoría Interna']);
+      intUl.innerHTML = intComps.map((c,i)=>`<li class="nav-item"><button class="nav-link ${i===0?'active':''}" onclick="selectComponent('Auditoría Interna','${c.replace(/"/g,'&quot;')}', this)">${c}</button></li>`).join('');
+      selectedComponent['Auditoría Interna'] = intComps[0] || null;
+    }
+
+    function selectComponent(category, component, btn){
+      selectedComponent[category] = component;
+      const ulId = category.includes('Externa') ? 'subTabs-ext' : 'subTabs-int';
+      document.querySelectorAll('#'+ulId+' .nav-link').forEach(b=>b.classList.remove('active'));
+      if(btn) btn.classList.add('active');
+      renderQuestionnaire();
+    }
+
+    // ===== Cuestionario Render =====
+    function renderQuestionnaire(){
+      const term = ($('search-input').value||'').toLowerCase();
+
+      const renderFor = (category, targetId)=>{
+        const target = $(targetId);
+        const comp = selectedComponent[category];
+        if(!comp){ target.innerHTML = '<div class="text-muted">Sin componentes.</div>'; return; }
+        const block = DATA[category][comp];
+        let html = `<div class="app-card p-3 mb-3">
+          <div class="d-flex justify-content-between align-items-center">
+            <h4 class="h6 mb-2">${comp}</h4>
+            <span class="badge badge-soft"><i class="bi bi-activity me-1"></i>Procesos críticos</span>
+          </div>
+          <ul class="small muted mb-2">${block.processes.map(p=>`<li>${p}</li>`).join('')}</ul>
+          <hr class="my-2">`;
+
+        const qs = QUESTIONS.filter(q=> q.category===category && q.component===comp);
+        for(const q of qs){
+          if(term && !(q.question.toLowerCase().includes(term))) continue;
+          const ans = answers[q.id]||{};
+          const answered = !!ans.rating;
+          html += `<div class="question-card ${answered?'answered':''} mb-2">
+            <div class="fw-semibold mb-2">P${q.id}. ${q.question}</div>
+            <div class="d-flex flex-wrap gap-2 mb-2">` +
+              [1,2,3,4,5].map(n=>{
+                const act = (ans.rating===n)?' rating-active':'';
+                return `<button class="rating-btn${act}" onclick="rate(${q.id},${n})" title="Calificación ${n}"><span class="dot" style="background:${colorFor(n)}"></span>${n}</button>`
+              }).join('') +
+            `</div>
+            <textarea class="form-control form-control-sm" rows="2" placeholder="Comentarios (opcional)" oninput="note(${q.id}, this.value)">${ans.note?ans.note:''}</textarea>
+          </div>`;
+        }
+        html += `</div>`;
+        target.innerHTML = html;
+      };
+
+      renderFor('Auditoría Externa','questions-ext');
+      renderFor('Auditoría Interna','questions-int');
+
+      refreshStats();
+    }
+
+    function rate(id, n){ answers[id] = answers[id] || {}; answers[id].rating = n; saveStorage(); renderQuestionnaire(); }
+    function note(id, v){ answers[id] = answers[id] || {}; answers[id].note = v; saveStorage(); }
+
+    function clearAllAnswers(){ if(confirm('¿Limpiar todas las respuestas?')){ answers={}; saveStorage(); renderQuestionnaire(); refreshStats(); } }
+
+    function validateAndProceed(){
+      const dateEl = $('survey-date');
+      const nameEl = $('respondent-name');
+      const posEl = $('respondent-position');
+      const deptEl = $('respondent-department');
+      
+      const ok = (dateEl?.value && nameEl?.value && posEl?.value && deptEl?.value);
+      if(!ok){ alert('⚠️ Complete la información del encuestado (fecha, nombre, cargo y dependencia).'); return; }
+      const total = QUESTIONS.length;
+      const ans = Object.values(answers).filter(a=>a && a.rating).length;
+      const comp = Math.round(ans*100/Math.max(1,total));
+      if(comp<80){ if(!confirm(`Encuesta al ${comp}% de completitud.\n¿Desea continuar?`)) return; }
+      showView('resultados');
+    }
+
+    // ===== Stats & Results =====
+    function refreshStats(){
+      const total=QUESTIONS.length;
+      const vals = Object.values(answers).filter(a=>a && a.rating).map(a=>a.rating);
+      const ans = vals.length;
+      const comp = Math.round(ans*100/Math.max(1,total));
+      const avg = ans? (vals.reduce((s,x)=>s+x,0)/ans).toFixed(1) : '0.0';
+
+      $('stat-total')?.replaceChildren(document.createTextNode(total));
+      $('stat-answered')?.replaceChildren(document.createTextNode(ans));
+      $('stat-completion')?.replaceChildren(document.createTextNode(comp+'%'));
+      $('stat-avg')?.replaceChildren(document.createTextNode(avg));
+      if($('stat-completion-bar')) $('stat-completion-bar').style.width = comp+'%';
+      if($('survey-completeness')) $('survey-completeness').textContent = `Completitud: ${comp}%`;
+    }
+
+    function componentMetrics(){
+      const map={}; // key cat|comp
+      for(const q of QUESTIONS){
+        const key=`${q.category}|${q.component}`;
+        map[key]=map[key]||{category:q.category, component:q.component, total:0, count:0};
+        if(answers[q.id]?.rating){ map[key].total += answers[q.id].rating; map[key].count += 1; }
+      }
+      for(const k in map){ const m=map[k]; m.avg = m.count? m.total/m.count : 0; }
+      return map;
+    }
+
+    function updateResults(){
+      refreshStats();
+      const total=QUESTIONS.length;
+      const vals = Object.values(answers).filter(a=>a && a.rating).map(a=>a.rating);
+      const ans = vals.length;
+      const comp = Math.round(ans*100/Math.max(1,total));
+      const avg = ans? (vals.reduce((s,x)=>s+x,0)/ans).toFixed(1) : '0.0';
+
+      if($('result-average')) $('result-average').textContent = avg;
+      if($('result-answered')) $('result-answered').textContent = ans;
+      if($('result-completion')) $('result-completion').textContent = comp+'%';
+      if($('result-registros')) $('result-registros').textContent = records.length;
+
+      renderInterpretation(parseFloat(avg));
+      drawCharts();
+      renderComponentDetails();
+    }
+
+    function renderInterpretation(avg){
+      const score125 = (avg*25).toFixed(1);
+      let level,color,icon;
+      if(avg>=4.5){ level='Líder'; color='success'; icon='bi-trophy'; }
+      else if(avg>=3.5){ level='Competente'; color='primary'; icon='bi-bookmark-star'; }
+      else if(avg>=2.5){ level='En Desarrollo'; color='warning'; icon='bi-exclamation-triangle'; }
+      else if(avg>=1.5){ level='Incipiente'; color='danger'; icon='bi-arrow-repeat'; }
+      else { level='Crítico'; color='secondary'; icon='bi-shield-exclamation'; }
+      if($('interpretation')) $('interpretation').innerHTML = `
+        <div class="d-flex align-items-start gap-3">
+          <i class="bi ${icon} fs-3 text-${color}"></i>
+          <div>
+            <div class="h6 text-${color} mb-1">${level}</div>
+            <div class="mb-1"><strong>Puntuación Total:</strong> <span class="badge bg-${color}">${score125}/125</span> <span class="muted">(Promedio ${avg.toFixed(1)}/5)</span></div>
+            <div class="muted">Priorice los componentes con menor promedio para planes de mejora.</div>
+          </div>
+        </div>`;
+    }
+
+    function drawCharts(){
+      if(typeof Chart==='undefined'){ document.getElementById('cdn-warning')?.classList.remove('d-none'); return; }
+      const cm = componentMetrics();
+      const labels = Object.values(cm).map(c=>c.component);
+      const data = Object.values(cm).map(c=> +c.avg.toFixed(2));
+
+      if(radarChart){radarChart.destroy();}
+      radarChart = new Chart($('radarChart'),{
+        type:'radar',
+        data:{ labels, datasets:[{ label:'Promedio', data, borderWidth:2, borderColor:'var(--blue)', backgroundColor:'rgba(17,138,178,.12)', pointBackgroundColor:'var(--blue)'}]},
+        options:{ maintainAspectRatio:true, scales:{ r:{ min:0, max:5, ticks:{ stepSize:1, backdropColor:'transparent', display:true }, pointLabels:{display:true} } }, plugins:{ legend:{display:false} } }
+      });
+
+      // distribution
+      const dist={1:0,2:0,3:0,4:0,5:0};
+      for(const a of Object.values(answers)){ if(a?.rating) dist[a.rating]++; }
+      if(histChart){histChart.destroy();}
+      histChart = new Chart($('histogramChart'),{
+        type:'bar',
+        data:{
+          labels:['1 (Rojo)','2 (Amarillo)','3 (Naranja)','4 (Verde)','5 (Azul)'],
+          datasets:[{ data:Object.values(dist), backgroundColor:[ 'rgba(255,107,107,.7)','rgba(255,209,102,.7)','rgba(255,159,102,.7)','rgba(6,214,160,.7)','rgba(17,138,178,.7)'], borderWidth:0 }]
+        },
+        options:{ maintainAspectRatio:true, scales:{ y:{ beginAtZero:true, ticks:{ stepSize:1 } } }, plugins:{ legend:{display:false} } }
+      });
+
+      // horizontal stacked by component
+      const counts = labels.map(()=>({1:0,2:0,3:0,4:0,5:0}));
+      for(const q of QUESTIONS){
+        const idx = labels.indexOf(q.component);
+        if(idx<0) continue;
+        const r = answers[q.id]?.rating;
+        if(r) counts[idx][r]++;
+      }
+      if(hstackChart){hstackChart.destroy();}
+      hstackChart = new Chart($('horizontalHistogramChart'),{
+        type:'bar',
+        data:{
+          labels,
+          datasets:[1,2,3,4,5].map((n,i)=>({ label:`Nivel ${n}`, data:counts.map(o=>o[n]), backgroundColor:[ 'rgba(255,107,107,.7)','rgba(255,209,102,.7)','rgba(255,159,102,.7)','rgba(6,214,160,.7)','rgba(17,138,178,.7)'][i]}))
+        },
+        options:{ indexAxis:'y', maintainAspectRatio:true, layout:{padding:4},
+          scales:{ x:{ stacked:true, beginAtZero:true, ticks:{ stepSize:1 } },
+                   y:{ stacked:true, ticks:{ autoSkip:false, maxTicksLimit:20, callback:(value)=>{
+                        const lbl = labels[value] ?? value; return compactLabel(lbl);
+                   } } } },
+          plugins:{ legend:{display:true}, tooltip:{ callbacks:{ title:(items)=> items.length? items[0].label : '' } } } }
+      });
+    }
+
+    function renderComponentDetails(){
+      const cm = componentMetrics();
+      const arr = Object.values(cm).sort((a,b)=> a.category.localeCompare(b.category) || a.component.localeCompare(b.component));
+      let html=''; let cur='';
+      for(const c of arr){
+        if(c.category!==cur){ if(cur) html+='</div>'; html += `<div class="mb-2"><div class="muted small mb-1">${c.category}</div>`; cur=c.category; }
+        html += `<div class="comp-row">
+          <div>
+            <div class="fw-semibold">${c.component}</div>
+            <div class="small muted">${c.count} pregunta(s) — <span class="dot" style="background:${colorFor(Math.max(1,Math.round(c.avg)))}"></span> ${textFor(c.avg)}</div>
+          </div>
+          <div><span class="score-badge ${scoreClass(c.avg)}">${c.avg.toFixed(1)}</span></div>
+        </div>`;
+      }
+      if(cur) html+='</div>';
+      if($('component-results')) $('component-results').innerHTML = html || '<div class="text-center muted py-3">Sin datos.</div>';
+    }
+
+    // ===== Records =====
+    function toggleRecordForm(){ $('record-form').classList.toggle('d-none'); }
+    function addRecord(){
+      const t=$('rec-title').value.trim(), c=$('rec-cat').value, r=+$('rec-rate').value, n=$('rec-notes').value.trim();
+      if(!t) return alert('Título requerido');
+      records.push({title:t, category:c, rating:r, comments:n});
+      saveStorage(); $('rec-title').value=''; $('rec-notes').value=''; renderRecords(); toggleRecordForm();
+    }
+    function renderRecords(){
+      const tb=$('rec-body');
+      if(records.length===0){ tb.innerHTML='<tr><td colspan="5" class="text-center text-muted">Sin registros</td></tr>'; return; }
+      tb.innerHTML = records.map((r,i)=>`<tr><td>${r.title}</td><td>${r.category}</td><td><span class="dot" style="background:${colorFor(r.rating)}"></span> ${r.rating}</td><td>${r.comments||''}</td><td><button class="btn btn-sm btn-outline-danger" onclick="delRec(${i})"><i class="bi bi-trash"></i></button></td></tr>`).join('');
+    }
+    function delRec(i){ records.splice(i,1); saveStorage(); renderRecords(); }
+
+    // ===== Export =====
+    function exportJSON(){
+      const cm = componentMetrics();
+      const summary = {
+        total_questions: QUESTIONS.length,
+        answered_questions: Object.values(answers).filter(a=>a && a.rating).length,
+        average_score: calcAvg(),
+        completion_percentage: Math.round(Object.values(answers).filter(a=>a && a.rating).length*100/Math.max(1,QUESTIONS.length)),
+        grand_total: Object.values(cm).reduce((s,c)=>s+c.total,0)
+      };
+      const data = { timestamp:new Date().toISOString(), company:'Leiva Autos', survey_info:surveyInfo, component_averages:cm, answers, records, summary };
+      download(JSON.stringify(data,null,2),'diagnostico-leiva-autos.json','application/json');
+    }
+    function exportCSV(){
+      const cm = componentMetrics();
+      let csv='INFORMACIÓN DEL ENCUESTADO\n';
+      csv+=`Fecha,${surveyInfo.date||''}\nNombre,${surveyInfo.name||''}\nCargo,${surveyInfo.position||''}\nDependencia,${surveyInfo.department||''}\n\n`;
+      csv+='RESPUESTAS\nID,Categoría,Componente,Pregunta,Calificación,Comentarios\n';
+      for(const q of QUESTIONS){
+        const a=answers[q.id]||{}; const note=(a.note||'').replace(/"/g,'""').replace(/\n/g,' ');
+        csv+=`"${q.id}","${q.category}","${q.component}","${q.question.replace(/"/g,'""')}","${a.rating||''}","${note}"\n`;
+      }
+      csv+='\nRESUMEN POR COMPONENTES\nCategoría,Componente,Respondidas,Promedio,Total\n';
+      for(const c of Object.values(cm)){ csv+=`"${c.category}","${c.component}",${c.count},${c.avg.toFixed(2)},${c.total.toFixed(0)}\n`; }
+      csv+=`\nTOTAL GENERAL,,,,${Object.values(cm).reduce((s,c)=>s+c.total,0).toFixed(0)}\n`;
+      download(csv,'diagnostico-leiva-autos.csv','text/csv');
+    }
+    function download(content,name,type){ const blob=new Blob([content],{type}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=name; a.click(); URL.revokeObjectURL(url); }
+    function calcAvg(){ const vals=Object.values(answers).filter(a=>a && a.rating).map(a=>a.rating); return vals.length? +(vals.reduce((s,x)=>s+x,0)/vals.length).toFixed(2) : 0; }
+
+    // ===== Persistencia multi-encuesta ======
+    function getSavedSurveys(){ try{ return JSON.parse(localStorage.getItem('leiva-surveys')||'[]'); }catch{ return []; } }
+    function setSavedSurveys(list){ localStorage.setItem('leiva-surveys', JSON.stringify(list)); }
+    function openSurveyManager(){ buildSurveyList(); new bootstrap.Modal(document.getElementById('surveyManager')).show(); }
+    function saveCurrentSurvey(){
+      const name = (document.getElementById('survey-save-name').value||'').trim() || prompt('Nombre para esta encuesta:');
+      if(!name) return;
+      const payload = { name, timestamp:new Date().toISOString(), surveyInfo, answers, records };
+      const list = getSavedSurveys();
+      const idx = list.findIndex(x=>x.name===name);
+      if(idx>=0) list[idx] = payload; else list.push(payload);
+      setSavedSurveys(list);
+      buildSurveyList();
+      alert('Encuesta guardada.');
+    }
+    function buildSurveyList(){
+      const body = document.getElementById('survey-list-body');
+      const list = getSavedSurveys();
+      if(list.length===0){ body.innerHTML = '<tr><td colspan="4" class="text-center text-muted">Sin encuestas guardadas</td></tr>'; return; }
+      body.innerHTML = list.map((it,i)=>{
+        const avg = calcAvgFromAnswers(it.answers);
+        const date = new Date(it.timestamp).toLocaleString();
+        return `<tr>
+          <td>${it.name}</td><td>${date}</td><td>${avg.toFixed(2)}</td>
+          <td class="text-end">
+            <button class="btn btn-sm btn-outline-primary" onclick="loadSurvey(${i})"><i class="bi bi-upload"></i></button>
+            <button class="btn btn-sm btn-outline-danger" onclick="deleteSurvey(${i})"><i class="bi bi-trash"></i></button>
+          </td></tr>`;
+      }).join('');
+    }
+    function calcAvgFromAnswers(ans){ const vals = Object.values(ans||{}).filter(a=>a && a.rating).map(a=>a.rating); return vals.length? vals.reduce((s,x)=>s+x,0)/vals.length : 0; }
+    function loadSurvey(i){
+      const list = getSavedSurveys(); const it = list[i]; if(!it) return;
+      surveyInfo = it.surveyInfo || {}; answers = it.answers || {}; records = it.records || [];
+      localStorage.setItem('leiva-survey', JSON.stringify(surveyInfo));
+      localStorage.setItem('leiva-answers', JSON.stringify(answers));
+      localStorage.setItem('leiva-records', JSON.stringify(records));
+      loadSurveyInfo(); renderQuestionnaire(); renderRecords(); updateResults(); buildExecutiveReport();
+      alert('Encuesta cargada: ' + it.name);
+    }
+    function deleteSurvey(i){ if(!confirm('¿Eliminar esta encuesta guardada?')) return; const list = getSavedSurveys(); list.splice(i,1); setSavedSurveys(list); buildSurveyList(); }
+
+    // ====== Reporte Ejecutivo (Pane + PDF) ======
+    function buildExecutiveReport(){
+      const cm = componentMetrics();
+      const arr = Object.values(cm).filter(x=>x.count>0);
+      const totalQ = QUESTIONS.length;
+      const answered = Object.values(answers).filter(a=>a && a.rating).length;
+      const completion = Math.round(answered*100/Math.max(1,totalQ));
+      const avg = calcAvg();
+
+      // Summary Header
+      const summary = `<div class="d-flex flex-wrap gap-3 align-items-center">
+        <div><strong>Empresa:</strong> Leiva Autos</div>
+        <div><strong>Fecha:</strong> ${surveyInfo.date||new Date().toISOString().split('T')[0]}</div>
+        <div><strong>Encuestado:</strong> ${surveyInfo.name||'-'} (${surveyInfo.position||'-'}, ${surveyInfo.department||'-'})</div>
+        <div><strong>Promedio:</strong> ${avg.toFixed(2)} / 5</div>
+        <div><strong>Completitud:</strong> ${completion}% (${answered}/${totalQ})</div>
+      </div>`;
+      $('exec-summary').innerHTML = summary;
+
+      if(arr.length===0){
+        $('exec-kpis').innerHTML = '<div class="col-12 text-muted">Sin datos para generar reporte.</div>';
+        $('exec-indicators').innerHTML='';
+        $('exec-strengths').innerHTML='';
+        $('exec-opps').innerHTML='';
+        $('exec-recos').innerHTML='';
+        $('exec-analysis').innerHTML='';
+        $('exec-traffic').innerHTML='';
+        return;
+      }
+
+      // Stats
+      const ratings = Object.values(answers).filter(a=>a && a.rating).map(a=>a.rating);
+      const mean = avg || 0;
+      const variance = ratings.length? ratings.reduce((s,x)=> s + Math.pow(x-mean,2), 0) / ratings.length : 0;
+      const stddev = Math.sqrt(variance);
+
+      // Best/Worst components
+      const sorted = arr.slice().sort((a,b)=> b.avg - a.avg);
+      const best = sorted[0];
+      const worst = sorted[sorted.length-1];
+
+      // KPIs
+      const kpiCard = (title, value, sub, icon)=>`
+        <div class="col-sm-6 col-lg-4">
+          <div class="app-card p-3">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi ${icon}"></i>
+              <div>
+                <div class="small muted">${title}</div>
+                <div class="h4 mb-0">${value}</div>
+              </div>
+            </div>
+            ${sub?`<div class="small muted mt-1">${sub}</div>`:''}
+          </div>
+        </div>`;
+
+      const dist = {1:0,2:0,3:0,4:0,5:0};
+      ratings.forEach(r=>dist[r]++);
+      const totalR = Math.max(1, ratings.length);
+      const distPct = {1:Math.round(dist[1]*100/totalR),2:Math.round(dist[2]*100/totalR),3:Math.round(dist[3]*100/totalR),4:Math.round(dist[4]*100/totalR),5:Math.round(dist[5]*100/totalR)};
+      const riskPct = Math.round(((dist[1]+dist[2]) / totalR)*100);
+
+      $('exec-kpis').innerHTML =
+        kpiCard('Promedio General', `${mean.toFixed(2)} / 5`, 'Nivel '+(mean<1.5?'Crítico':mean<2.5?'Bajo':mean<3.5?'Medio':mean<4.5?'Alto':'Excelente'), 'bi-graph-up') +
+        kpiCard('Completitud', `${completion}%`, `${answered} de ${totalQ} preguntas`, 'bi-check2-circle') +
+        kpiCard('Desviación Estándar', stddev.toFixed(2), 'Variabilidad de las calificaciones', 'bi-activity') +
+        kpiCard('Indicador de Riesgo', `${riskPct}%`, `Respuestas ≤ 2: ${dist[1]+dist[2]} de ${totalR}`, 'bi-exclamation-octagon') +
+        kpiCard('Mejor Componente', `${best.component}`, `Promedio ${best.avg.toFixed(2)} (${best.count} resp.)`, 'bi-arrow-up-right') +
+        kpiCard('Mayor Oportunidad', `${worst.component}`, `Promedio ${worst.avg.toFixed(2)} (${worst.count} resp.)`, 'bi-arrow-down-right');
+
+      // Indicators: distribución y promedios por categoría
+      const categories = Object.keys(DATA);
+      const catRows = categories.map(cat=>{
+        const comps = Object.keys(DATA[cat]);
+        let sum=0, cnt=0;
+        comps.forEach(cn=>{
+          QUESTIONS.filter(q=> q.category===cat && q.component===cn).forEach(q=>{
+            if(answers[q.id]?.rating){ sum += answers[q.id].rating; cnt++; }
+          });
+        });
+        const avgCat = cnt? (sum/cnt):0;
+        const pct = Math.round(avgCat*20); // 0..5 -> 0..100
+        const color = avgCat<1.5?'var(--red)':avgCat<2.5?'var(--yellow)':avgCat<3.5?'var(--orange)':avgCat<4.5?'var(--green)':'var(--blue)';
+        return `<div class="mb-2">
+          <div class="d-flex justify-content-between"><div><strong>${cat}</strong></div><div>${avgCat.toFixed(2)} / 5</div></div>
+          <div class="progress" style="height:8px;"><div class="progress-bar" style="width:${pct}%; background:${color}"></div></div>
+        </div>`;
+      }).join('');
+
+      const distBar = `<div class="mb-3">
+        <div class="d-flex justify-content-between small">
+          <div><span class="dot" style="background:var(--red)"></span>1</div>
+          <div><span class="dot" style="background:var(--yellow)"></span>2</div>
+          <div><span class="dot" style="background:var(--orange)"></span>3</div>
+          <div><span class="dot" style="background:var(--green)"></span>4</div>
+          <div><span class="dot" style="background:var(--blue)"></span>5</div>
+        </div>
+        <div class="progress" style="height:10px;">
+          <div class="progress-bar" style="width:${distPct[1]}%; background:var(--red)"></div>
+          <div class="progress-bar" style="width:${distPct[2]}%; background:var(--yellow)"></div>
+          <div class="progress-bar" style="width:${distPct[3]}%; background:var(--orange)"></div>
+          <div class="progress-bar" style="width:${distPct[4]}%; background:var(--green)"></div>
+          <div class="progress-bar" style="width:${distPct[5]}%; background:var(--blue)"></div>
+        </div>
+        <div class="small muted mt-1">Distribución de calificaciones (porcentaje sobre respondidas)</div>
+      </div>`;
+
+      $('exec-indicators').innerHTML = distBar + catRows;
+
+      // Semáforo por componente
+      (function buildTraffic(){
+        const byCat = {};
+        arr.forEach(c=> (byCat[c.category] = byCat[c.category] || []).push(c) );
+        let html = '';
+        Object.keys(byCat).sort().forEach(cat=>{
+          html += `<div class="mb-2"><div class="muted small mb-1"><strong>${cat}</strong></div>`;
+          byCat[cat].sort((a,b)=> a.component.localeCompare(b.component)).forEach(c=>{
+            const level = Math.max(1, Math.round(c.avg));
+            const color = level===1?'var(--red)':level===2?'var(--yellow)':level===3?'var(--orange)':level===4?'var(--green)':'var(--blue)';
+            html += `<div class="d-flex justify-content-between align-items-center mb-1">
+              <div><span class="dot" style="background:${color}"></span> ${c.component}</div>
+              <div class="small muted">${c.avg.toFixed(2)} / 5</div>
+            </div>`;
+          });
+          html += `</div>`;
+        });
+        $('exec-traffic').innerHTML = html || '<div class="text-muted">Sin datos.</div>';
+      })();
+
+      // Strengths & Opps lists
+      const strengths = sorted.slice(0,3);
+      const opps = sorted.slice(-3).reverse();
+      const li = (c)=> `<li><strong>${c.component}</strong> — Prom: ${c.avg.toFixed(2)} (${c.count} resp.)</li>`;
+      $('exec-strengths').innerHTML = strengths.map(li).join('');
+      $('exec-opps').innerHTML = opps.map(li).join('');
+
+      // Recommendations
+      const recos = opps.map(c=>{
+        const target = (Math.min(4.0, Math.max(3.0, c.avg+0.5))).toFixed(1);
+        return `<li>Priorizar plan de mejora en <strong>${c.component}</strong> (${c.category}). Meta ≥ ${target} en 60 días; defina responsables y KPIs.</li>`;
+      }).join('');
+      $('exec-recos').innerHTML = recos;
+
+      // Detailed Analysis narrative
+      const trendHigh = distPct[4]+distPct[5];
+      const trendLow = distPct[1]+distPct[2];
+      const analysis = `
+        <p><strong>Panorama general:</strong> El diagnóstico presenta un promedio de <strong>${mean.toFixed(2)}</strong> sobre 5 con una completitud de <strong>${completion}%</strong>. La variabilidad (desviación estándar) es de <strong>${stddev.toFixed(2)}</strong>, lo que sugiere ${stddev<0.8?'consistencia relativa en las respuestas':'dispersión relevante entre áreas y procesos'}.</p>
+        <p><strong>Tendencias de desempeño:</strong> Las calificaciones altas (4–5) representan <strong>${trendHigh}%</strong> de las respuestas, mientras que las bajas (1–2) son <strong>${trendLow}%</strong>. Esto indica que ${trendHigh>trendLow?'predominan los aciertos y buenas prácticas, aunque persisten oportunidades de mejora':'existen oportunidades de mejora significativas que deben priorizarse a corto plazo'}.</p>
+        <p><strong>Áreas destacadas:</strong> <em>${best.component}</em> lidera con promedio <strong>${best.avg.toFixed(2)}</strong> basado en ${best.count} respuestas. Mantener estándares y documentar prácticas para replicarlas en áreas con menor desempeño.</p>
+        <p><strong>Áreas críticas:</strong> <em>${worst.component}</em> registra el nivel más bajo con <strong>${worst.avg.toFixed(2)}</strong>. Recomiendo un plan de choque con acciones en 30–60 días, definiendo responsables y metas parciales por semana.</p>
+        <p><strong>Por categoría:</strong></p>
+      `;
+
+      let perCat = '';
+      Object.keys(DATA).forEach(cat=>{
+        const comps = arr.filter(x=>x.category===cat).sort((a,b)=> b.avg - a.avg);
+        if(comps.length){
+          const top = comps[0];
+          const low = comps[comps.length-1];
+          perCat += `<li><strong>${cat}:</strong> mejor <em>${top.component}</em> (${top.avg.toFixed(2)}), oportunidad en <em>${low.component}</em> (${low.avg.toFixed(2)}).</li>`;
+        }
+      });
+      $('exec-analysis').innerHTML = analysis + `<ul>${perCat}</ul>`;
+    }
+
+    
+function exportExecutivePDF(){
+  // Garantizar datos y gráficos actualizados
+  updateResults();
+  buildExecutiveReport();
+  if(radarChart && histChart && hstackChart){
+    try{ radarChart.update(); histChart.update(); hstackChart.update(); }catch(_){}
+  }
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit:'pt', format:'a4'});
+  const margin = 48;
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const contentWidth = pageWidth - margin*2;
+  let y = margin;
+
+  function addPageIfNeeded(lines=1, lineHeight=14){
+    if(y + (lines*lineHeight) > pageHeight - margin){
+      doc.addPage(); y = margin;
+    }
+  }
+  function addChart(canvasId, title){
+    const canvas = document.getElementById(canvasId);
+    if(!canvas) return;
+    const img = canvas.toDataURL('image/png', 1.0);
+    const cw = canvas.width || 800;
+    const ch = canvas.height || 400;
+    const w = contentWidth;                  // ocupar todo el ancho útil
+    const h = Math.round((ch/cw) * w);       // mantener proporciones
+    // Título del gráfico
+    doc.setFont('helvetica','bold'); doc.setFontSize(11);
+    addPageIfNeeded(1, 16);
+    doc.text(title, margin, y); y += 10;
+    // Imagen
+    if(y + h > pageHeight - margin){ doc.addPage(); y = margin; }
+    doc.addImage(img, 'PNG', margin, y, w, h);
+    y += h + 12;
+  }
+
+  // ===== ENCABEZADO
+  doc.setFont('helvetica','bold'); doc.setFontSize(14);
+  doc.text('Reporte Ejecutivo · Leiva Autos – Diagnóstico Organizacional', margin, y); y+=18;
+  doc.setFont('helvetica','normal'); doc.setFontSize(10);
+  const info = `Fecha: ${(surveyInfo.date||new Date().toISOString().split('T')[0])}   Encuestado: ${(surveyInfo.name||'-')} (${(surveyInfo.position||'-')}, ${(surveyInfo.department||'-')})`;
+  doc.text(info, margin, y); y+=16;
+
+  // ===== KPIs + RIESGO
+  const totalQ = QUESTIONS.length;
+  const answered = Object.values(answers).filter(a=>a && a.rating).length;
+  const completion = Math.round(answered*100/Math.max(1,totalQ));
+  const avg = calcAvg();
+
+  const ratings = Object.values(answers).filter(a=>a && a.rating).map(a=>a.rating);
+  const dist = {1:0,2:0,3:0,4:0,5:0}; ratings.forEach(r=>dist[r]++);
+  const totalR = Math.max(1, ratings.length);
+  const riskPct = Math.round(((dist[1]+dist[2])*100)/totalR);
+
+  doc.text(`Promedio general: ${avg.toFixed(2)} / 5    Completitud: ${completion}% (${answered}/${totalQ})`, margin, y); y+=16;
+  doc.text(`Indicador de Riesgo: ${riskPct}% (≤2: ${dist[1]+dist[2]} de ${totalR})`, margin, y); y+=16;
+
+  // ===== GRÁFICOS
+  doc.setFont('helvetica','bold'); doc.setFontSize(12);
+  doc.text('Gráficos de Resultados', margin, y); y+=12;
+  doc.setFont('helvetica','normal'); doc.setFontSize(10);
+  if(typeof Chart==='undefined'){
+    doc.setFont('helvetica','italic'); doc.text('Gráficos no disponibles (biblioteca no cargada).', margin, y); y+=16;
+  } else {
+    addChart('radarChart', 'Radar por Componentes');
+    addChart('histogramChart', 'Distribución de Calificaciones');
+    addChart('horizontalHistogramChart', 'Histograma Horizontal por Componentes');
+  }
+
+  // ===== Top Fortalezas y Oportunidades
+  const cm = componentMetrics();
+  const arr = Object.values(cm).filter(x=>x.count>0).sort((a,b)=> b.avg - a.avg);
+  const strengths = arr.slice(0,3);
+  const opps = arr.slice(-3).reverse();
+
+  doc.setFont('helvetica','bold'); doc.setFontSize(12);
+  addPageIfNeeded(1, 16);
+  doc.text('Top 3 Fortalezas', margin, y); y+=16;
+  doc.setFont('helvetica','normal'); doc.setFontSize(10);
+  strengths.forEach((c,i)=>{ addPageIfNeeded(); doc.text(`${i+1}. ${c.component} – Prom: ${c.avg.toFixed(2)} (${c.count} resp.)`, margin, y); y+=14; });
+
+  y+=6; addPageIfNeeded(1, 16);
+  doc.setFont('helvetica','bold'); doc.setFontSize(12);
+  doc.text('Top 3 Oportunidades', margin, y); y+=16;
+  doc.setFont('helvetica','normal'); doc.setFontSize(10);
+  opps.forEach((c,i)=>{ addPageIfNeeded(); doc.text(`${i+1}. ${c.component} – Prom: ${c.avg.toFixed(2)} (${c.count} resp.)`, margin, y); y+=14; });
+
+  // ===== Semáforo (Top) — resumen
+  const red = arr.filter(c=>c.avg<1.5).sort((a,b)=>a.avg-b.avg).slice(0,3);
+  const yellow = arr.filter(c=>c.avg>=1.5 && c.avg<2.5).sort((a,b)=>a.avg-b.avg).slice(0,3);
+  const green = arr.filter(c=>c.avg>=3.5).sort((a,b)=>b.avg-a.avg).slice(0,3);
+
+  y+=8; doc.setFont('helvetica','bold'); doc.setFontSize(12);
+  addPageIfNeeded(1, 16);
+  doc.text('Semáforo (Top componentes)', margin, y); y+=16;
+  doc.setFont('helvetica','normal'); doc.setFontSize(10);
+  addPageIfNeeded(1);
+  doc.text('Rojo:', margin, y); y+=14;
+  red.forEach(c=>{ addPageIfNeeded(); doc.text(`• ${c.component} – ${c.avg.toFixed(2)}`, margin+18, y); y+=14; });
+  addPageIfNeeded(1); doc.text('Amarillo:', margin, y); y+=14;
+  yellow.forEach(c=>{ addPageIfNeeded(); doc.text(`• ${c.component} – ${c.avg.toFixed(2)}`, margin+18, y); y+=14; });
+  addPageIfNeeded(1); doc.text('Verde:', margin, y); y+=14;
+  green.forEach(c=>{ addPageIfNeeded(); doc.text(`• ${c.component} – ${c.avg.toFixed(2)}`, margin+18, y); y+=14; });
+
+  // ===== Recomendaciones
+  y+=8; doc.setFont('helvetica','bold'); doc.setFontSize(12);
+  addPageIfNeeded(1, 16);
+  doc.text('Recomendaciones Prioritarias', margin, y); y+=16;
+  doc.setFont('helvetica','normal'); doc.setFontSize(10);
+  opps.forEach((c,i)=>{
+    const target = (Math.min(4.0, Math.max(3.0, c.avg+0.5))).toFixed(1);
+    const txt = `${i+1}. Plan de mejora en ${c.component} (${c.category}): responsables, hitos 30-60 días y meta ≥ ${target}.`;
+    const lines = wrapText(txt, 86);
+    lines.forEach(line=>{ addPageIfNeeded(); doc.text(line, margin, y); y+=14; });
+  });
+
+  doc.save('reporte-ejecutivo.pdf');
+}
+    // Hook: construir reporte ejecutivo al entrar a resultados/pestaña
+    (function hookExecTab(){
+      const execBtn = document.getElementById('tab-exec');
+      if(execBtn){ execBtn.addEventListener('shown.bs.tab', buildExecutiveReport); }
+    })();
+
+    // ===== Boot =====
+    (function init(){
+      buildQuestions();
+      loadStorage();
+      loadSurveyInfo();
+      showView('inicio');
+    })();
+  </script>
+</body>
+</html>
